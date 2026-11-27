@@ -1,0 +1,51 @@
+name: Import Nooelec source
+
+on:
+  push:
+    branches: [publish/nooelec-win11-r1]
+    paths: [.github/workflows/publish-nooelec-source.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    if: github.repository == 'z1000biker/InmarScopeNooelec' && github.ref == 'refs/heads/publish/nooelec-win11-r1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout the destination
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+      - name: Apply the reviewed patch and publish the source tree
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 45c879674bd4dcb7429d55fce884ac39a1a32457
+          temp_dir="$(mktemp -d)"
+          trap 'rm -rf "$temp_dir"' EXIT
+          gh api -H 'Accept: application/vnd.github.raw+json'             "repos/${GITHUB_REPOSITORY}/contents/import-nooelec.patch?ref=${STAGING_COMMIT}" > "$temp_dir/nooelec.patch"
+          upstream="$temp_dir/upstream"
+          mkdir "$upstream"
+          git -C "$upstream" init -q
+          base=ea3602e92ba35a061140456013d60d436a40bd33
+          git -C "$upstream" fetch --depth 1 https://github.com/SarahRoseLives/InmarScope.git "$base"
+          test "$(git -C "$upstream" rev-parse FETCH_HEAD)" = "$base"
+          git -C "$upstream" checkout -q --detach FETCH_HEAD
+          git -C "$upstream" apply --check "$temp_dir/nooelec.patch"
+          git -C "$upstream" apply --index "$temp_dir/nooelec.patch"
+          # Do not import the upstream project's release automation.
+          git -C "$upstream" rm -r .github/workflows
+          git -C "$upstream" checkout-index --all --force --prefix="$GITHUB_WORKSPACE/"
+          git add -A
+          test "$(git write-tree)" = "$(git -C "$upstream" write-tree)"
+          git diff --cached --check -- README.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Import InmarScope 1.0.19 with Nooelec Windows support'
+          git push origin HEAD:refs/heads/main
