@@ -1,0 +1,745 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9045793901f498bb5f7d94077392aed19649a9e2..771ab9741993dbb08d5ce72a5a2e4d6dba1051ad 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -300,7 +300,7 @@ target_link_directories(InmarScope PRIVATE ${RTLSDR_LIBRARY_DIRS}
+     ${OGG_LIBRARY_DIRS} ${VORBIS_LIBRARY_DIRS} ${VORBISENC_LIBRARY_DIRS})
+ 
+ if(WIN32)
+-    target_link_libraries(InmarScope PRIVATE opengl32 gdi32 comdlg32 ole32 winmm ws2_32 winhttp shell32)
++    target_link_libraries(InmarScope PRIVATE opengl32 gdi32 comdlg32 ole32 winmm ws2_32 winhttp shell32 cfgmgr32)
+ 
+     # Build as a GUI-subsystem app so no console window opens alongside the GUI.
+     # MinGW provides a WinMain shim, so the existing int main() still works.
+diff --git a/README.md b/README.md
+index 58a0547c4ce92f9ee0879aa7779140753eefe84a..0c85402538f1b0d73f62c0eae60e542807f5d972 100644
+--- a/README.md
++++ b/README.md
+@@ -1,42 +1,82 @@
+-# InmarScope
++# InmarScope for Nooelec NESDR
+ 
+-Multi-protocol L-band satellite communications decoder for Windows (and Linux if you compile it).
++A Windows 11 x64 build of [Sarah Rose's InmarScope](https://github.com/SarahRoseLives/InmarScope)
++with better USB detection and a hardware bias-tee profile for the **Nooelec NESDR
++SMArTee XTR** (RTL2832U + Elonics E4000). InmarScope is a multichannel L-band
++receiver and decoder for Inmarsat Aero and Inmarsat-C/EGC.
+ 
+-Decodes Inmarsat Aero (Classic Aero, Aero-H/H+) and Inmarsat-C/EGC signals in real time using RTL-SDR, HackRF, Airspy, Pluto+/AD936x, RTL-TCP, SDRplay, or SDR++ server sources. Voice call recording, aircraft tracking, and message output in one application.
++## Download and run
+ 
+-[![Animation showing InmarScope decoding messages and displaying waterfall graphics](screenshot.gif)](https://sarahsforge.dev/products/inmarscope)
++1. Download `InmarScope_Win11_x64_Nooelec.zip` from the
++   [Windows 11 x64 release](https://github.com/z1000biker/InmarScopeNooelec/releases/tag/nooelec-win11-1.0.19-r1)
++   and extract the entire ZIP into a folder.
++2. Close OnAir, SDR++, SDR# and any other program currently using the dongle.
++   Plug the receiver into Windows.
++3. Open `InmarScope.exe`. In **Control**, select **RTL-SDR**, choose the
++   receiver under **Device**, then click **Start**. Use **Refresh devices**
++   after reconnecting or changing receivers.
++4. If your SMArTee XTR appears under a generic USB name, such as
++   **RTL2838UHIDIR** or **Generic RTL2832U OEM**, enable **Hardware bias tee
++   always on** before starting. The app selects this profile automatically
++   when the USB product name identifies a SMArTee.
+ 
+-## Download
++## What changed
+ 
+-Windows builds can be found on official project page: **https://sarahsforge.dev/products/inmarscope**
++- Selecting **RTL-SDR** or **Dual RTL** scans again immediately. The device
++  list shows the USB product name and serial number when available.
++- When opening a receiver fails, the app distinguishes an empty USB list
++  from a device reported by Windows or a receiver that librtlsdr could
++  enumerate but could not open.
++- The SMArTee profile displays the fixed bias-tee state and skips the
++  software bias-tee command. The **I/Q DC correction** setting is labelled
++  separately.
++- The ZIP includes `RTL_USB_Test.cmd`, the dependencies, a Greek quick-start
++  guide and the corresponding source archive.
+ 
+-## Features
++## USB troubleshooting
+ 
+-- **Copyable tables** — Copy button, right-click, or Ctrl+C copies decoded text from any pane
+-- **Reset pane layout** — visible button, View menu, or Ctrl+Shift+R restores default docking without changing radio settings
+-- **Regional band plans** — 27 bundled plans with 1,771 validated entries, searchable country/region names and independent A/B selection. [Inmarsat plans](bandplans/SATELLITES.md) cover I4A, 4F2, 3F5, 4F3 and 6F1, plus historical 4F1. Selecting a satellite plan tunes to channel groups that fit the receiver bandwidth; individual frequencies are selectable. See [the catalogue](bandplans/CATALOGUE.md) for coverage and dated survey limitations; this is not every country worldwide.
+-- **Pop-out panes** — drag a tab out of the dock to float it anywhere on the desktop
+-- **PPM adjustment** — crystal offset control for RTL-SDR, RTL-TCP, dual RTL, HackRF, and Airspy
+-- **Inmarsat Aero** — 600/1200/8400 bps OQPSK signal decoding, voice AMBE decoding, ACARS/ADS-C/CPDLC message parsing
+-- **Inmarsat-C / EGC** — 1200 bps BPSK decoding with EGC SafetyNet/FleetNet message output
+-- **SDRplay** — model-discovered antenna selection, sample rates, bandwidth, gains, AGC, PPM, DC/IQ correction and driver-exposed settings (bias tee, notch filters, external reference and HDR where supported). Requires SoapySDRPlay3 and the SDRplay API service; see [SDRPLAY.md](SDRPLAY.md).
+-- **Dual-SDR voice follow** — use two RTL-SDRs, two SDRplay devices, or the two RSPduo tuners for separate spectra and voice following
+-- **Voice call recording** — WAV and OGG Vorbis output, tagged with aircraft ICAO. **Record voice calls** is at the top of both Decoders and Voice Calls; format and folder settings are in Decoders.
+-- **Live spectrum & waterfall** — real-time FFT with drag-to-place decoder placement
+-- **Embedded flight map (Windows)** — only aircraft detected by receivers A/B can appear. Decoded ADS-C coordinates take priority; optional ADSB.lol lookups provide positions for received identities without coordinates. Blue markers are decoded, orange markers are online positions. Lookup sends only received ICAO IDs, never message contents. OpenStreetMap provides background tiles; incoming aircraft never change your pan/zoom.
+-- **SBS/BaseStation output** — TCP server on port 30003 for virtual radar clients
+-- **JAERO-compatible output** — JSON dump, text log, and UDP forwarding
+-- **Country blacklist** — mute and skip recording for selected countries using ICAO address lookup
++If **Refresh devices** reports **0 found**, click **Start** to see the
++diagnostic message. If OnAir still receives live signals from the same
++dongle, try the test below before changing the Windows driver.
+ 
+-## Building
++Close InmarScope and OnAir, then run `RTL_USB_Test.cmd` from the extracted
++folder. It uses the same RTL-SDR library as this build. A successful open
++on the SMArTee XTR should show **Found Elonics E4000 tuner**. Press **Ctrl+C**
++to stop once the sample test is running. If Windows sees the dongle but
++both applications fail to open it, check **WinUSB** on **Bulk-In Interface 0**
++using the [Nooelec Windows driver guide](https://support.nooelec.com/hc/en-us/articles/360005298053-NESDR-Installation-Guide).
+ 
+-InmarScope supports building for Windows (MSYS2 MINGW64) and Linux (Debian/Ubuntu, Arch, Fedora).
++## Antennas and bias tee
+ 
+-View build instructions at **[COMPILE.md](COMPILE.md)**.
++The [SMArTee XTR](https://www.nooelec.com/store/nesdr-smartee-xtr-sdr.html)
++places **4.5 V DC** on its SMA antenna connector whenever USB power is
++present. Software controls cannot switch off that hardware voltage.
+ 
+-This fork's GitHub Actions builds Windows, Linux and macOS release assets.
+-See [CI setup and release guide](CI-SETUP.md) and [hardware testing](TESTING.md).
++| Antenna or receiver | Setup |
++| --- | --- |
++| Active RTL-SDR Blog L-band patch | Connect directly to the SMArTee XTR. The patch accepts 3.3–5 V through the coax. |
++| DC-shorted passive antenna or unknown antenna | Place a 50 Ω SMA DC block rated for the receive band between the dongle and antenna. |
++| Nooelec SMArt XTR (SKU 100724) | This model uses the same E4000 tuner and has no built-in bias tee. Use a suitable external bias tee if an active antenna requires power through the coax. |
+ 
+-## License
++[Nooelec SMArt series specifications](https://support.nooelec.com/hc/en-us/articles/360005807694-NESDR-SMArt-Series) ·
++[RTL-SDR Blog L-band patch specifications](https://www.rtl-sdr.com/preorder-sale-active-l-band-1525-1660-inmarsat-and-iridium-patch-back-in-stock-for-44-95/)
+ 
+-This software is licensed under the **GNU General Public License v3.0**, available to view at **[LICENSE](LICENSE)**.
++## Build and verification
++
++The code is based on InmarScope **1.0.19** at upstream commit
++[`ea3602e`](https://github.com/SarahRoseLives/InmarScope/commit/ea3602e92ba35a061140456013d60d436a40bd33).
++See [COMPILE.md](COMPILE.md) for the Windows/MSYS2 build and the other
++supported build environments. The source archive inside the release ZIP
++contains the cross-build recipe and dependency versions used for the
++Windows executable.
++
++The executable was built for Windows x64 and its DLL imports were checked.
++The [RTL-SDR source regression test](tools/rtl_source_selftest.cpp) passed
++against a simulated receiver. A physical SMArTee XTR on Windows 11 is
++still needed to verify USB streaming and reception.
++
++## License and credits
++
++This build uses the public [InmarScope source by Sarah Rose (AD8NT)](https://github.com/SarahRoseLives/InmarScope).
++InmarScope is licensed under the [GNU GPL v3](LICENSE). See the source tree
++and the `Licenses` folder in the release ZIP for third-party notices.
+diff --git a/src/core/app.h b/src/core/app.h
+index 2b2243ec7081a9319b518882c3d85f2557161fdb..9301e3d57f8d8fdb74c0c53bbb0669d539a5379b 100644
+--- a/src/core/app.h
++++ b/src/core/app.h
+@@ -141,6 +141,7 @@ struct App
+     bool   autoGainB = false;
+     float  gainDbB = 40.0f;
+     bool   biasTeeB = false;
++    bool   rtlFixedBiasB = false;
+     float  ppmB = 0.0f;
+ 
+     int  newBaud = 1;
+@@ -218,6 +219,7 @@ struct App
+     bool   autoGain = false;
+     float  gainDb = 40.0f;
+     bool   biasTee = false;
++    bool   rtlFixedBias = false;
+     float  ppm = 0.0f;
+ 
+     int   fftSizeIdx = 2;
+diff --git a/src/gui/gui_panels.cpp b/src/gui/gui_panels.cpp
+index e96fc5e5aacbb9c410c9b8e3ff697a61f3d02c6f..a741914b5779d4acf37148d67a527bcb41a33cf6 100644
+--- a/src/gui/gui_panels.cpp
++++ b/src/gui/gui_panels.cpp
+@@ -63,6 +63,28 @@ static bool drawPpmAdjust(const char* label, float* ppm)
+ 
+ void drawSdrplayControls(App& app);
+ 
++static void drawRtlBiasControls(App& app, bool second, bool applyLive)
++{
++    ImGui::PushID(second ? "rtl-b" : "rtl-a");
++    auto& radio = second ? app.sdrB : app.sdr;
++    const int index = second ? app.deviceIndexB : app.deviceIndex;
++    bool& fixedProfile = second ? app.rtlFixedBiasB : app.rtlFixedBias;
++    bool& enabled = second ? app.biasTeeB : app.biasTee;
++    const bool listedAsFixed = index >= 0 && index < (int)app.devices.size()
++                            && app.devices[index].fixedBiasTee;
++    const bool detectedAsFixed = radio.running() ? radio.reportsFixedBiasTee() : listedAsFixed;
++    bool checked = detectedAsFixed || fixedProfile;
++    ImGui::BeginDisabled(detectedAsFixed || radio.running());
++    if (ImGui::Checkbox("Hardware bias tee always on (e.g. Nooelec SMArTee)", &checked))
++        fixedProfile = checked;
++    ImGui::EndDisabled();
++    if (checked)
++        ImGui::TextWrapped("Bias tee stays on while the receiver is powered. Use an SMA DC block with DC-shorted passive antennas.");
++    else if (ImGui::Checkbox(_L("Bias-T"), &enabled) && applyLive && radio.running())
++        radio.setBiasTee(enabled);
++    ImGui::PopID();
++}
++
+ void reloadBandPlans(App& app) {
+     scanBandPlans(app.bandPlanDir, app.bandPlanNames, app.bandPlanPaths, &app.bandPlanErrors);
+     auto restore = [&](int& index, char* saved, BandPlan& loaded) {
+@@ -186,10 +208,14 @@ void drawControls(App& app)
+         for (const auto& mode : modes)
+         {
+             bool selected = mode.mode == app.sourceMode;
+-            if (ImGui::Selectable(mode.label, selected)) {
+-                app.rspB.close(); app.rsp.close();
+-                app.sourceMode = mode.mode;
+-                app.devices.clear(); app.deviceIndex = 0;
++            if (ImGui::Selectable(mode.label, selected) && !running) {
++                if (!selected) {
++                    app.rspB.close(); app.rsp.close();
++                    app.sourceMode = mode.mode;
++                    app.devices.clear(); app.deviceIndex = 0;
++                }
++                if (mode.mode == 0 || mode.mode == 4)
++                    app.devices = app.sdr.listDevices();
+             }
+             if (selected)
+                 ImGui::SetItemDefaultFocus();
+@@ -231,10 +257,10 @@ void drawControls(App& app)
+         }
+     }
+     ImGui::SameLine();
+-    ImGui::TextUnformatted(app.status.c_str());
++    ImGui::TextWrapped("%s", app.status.c_str());
+ 
+     // Version + update banner.
+-    ImGui::TextDisabled("InmarScope v" INMARSCOPE_VERSION);
++    ImGui::TextDisabled("InmarScope v" INMARSCOPE_VERSION " / Nooelec build");
+     {
+         VersionCheck::State st = app.verCheck.state();
+         if (st == VersionCheck::UpdateAvailable)
+@@ -275,14 +301,18 @@ void drawControls(App& app)
+     if (app.sourceMode == 0)
+     {
+         // ---- RTL-SDR ----
+-        if (ImGui::Button(_L("Refresh devices")))
++        ImGui::BeginDisabled(running);
++        if (ImGui::Button(_L("Refresh devices"))) {
+             app.devices = app.sdr.listDevices();
++            if (app.deviceIndex < 0 || app.deviceIndex >= (int)app.devices.size())
++                app.deviceIndex = 0;
++        }
+         ImGui::SameLine();
+         ImGui::Text("(%d found)", (int)app.devices.size());
+ 
+         if (!app.devices.empty())
+         {
+-            std::string preview = app.devices[std::min(app.deviceIndex, (int)app.devices.size() - 1)].name;
++            std::string preview = app.devices[std::clamp(app.deviceIndex, 0, (int)app.devices.size() - 1)].name;
+             if (ImGui::BeginCombo("Device", preview.c_str()))
+             {
+                 for (int i = 0; i < (int)app.devices.size(); ++i)
+@@ -298,8 +328,9 @@ void drawControls(App& app)
+         }
+         else
+         {
+-            ImGui::TextDisabled("No RTL-SDR devices. Click Refresh.");
++            ImGui::TextWrapped("No RTL-SDR in the list. Close OnAir or other SDR apps, reconnect the receiver and click Refresh devices. Start gives more details.");
+         }
++        ImGui::EndDisabled();
+ 
+         if (ImGui::InputDouble("Center (MHz)", &app.centerFreqMHz, 0.1, 1.0, "%.4f"))
+         {
+@@ -326,21 +357,18 @@ void drawControls(App& app)
+                     app.sdr.setGain((double)app.gainDb);
+             }
+         }
+-        if (ImGui::Checkbox(_L("Bias-T"), &app.biasTee))
+-        {
+-            if (running)
+-                app.sdr.setBiasTee(app.biasTee);
+-        }
++        drawRtlBiasControls(app, false, true);
+         if (drawPpmAdjust("PPM", &app.ppm))
+         {
+             if (running)
+                 app.sdr.setPpm((double)app.ppm);
+         }
+-        if (ImGui::Checkbox(_L("DC block"), &app.dcBlock))
++        if (ImGui::Checkbox("I/Q DC correction", &app.dcBlock))
+         {
+             if (running)
+                 app.sdr.setDcBlock(app.dcBlock);
+         }
++        ImGui::SetItemTooltip("Removes DC offset from digital samples. It has no effect on the voltage at the antenna connector.");
+     }
+     else if (app.sourceMode == 1)
+     {
+@@ -707,10 +735,10 @@ void drawControls(App& app)
+         if (ImGui::Checkbox("Auto gain A", &app.autoGain)) {}
+         if (!app.autoGain)
+             ImGui::SliderFloat("Gain A (dB)", &app.gainDb, 0.0f, 50.0f, "%.1f");
+-        ImGui::Checkbox("Bias-T A", &app.biasTee);
++        drawRtlBiasControls(app, false, false);
+         if (drawPpmAdjust("PPM A", &app.ppm) && running)
+             app.sdr.setPpm((double)app.ppm);
+-        ImGui::Checkbox("DC block A", &app.dcBlock);
++        ImGui::Checkbox("I/Q DC correction A", &app.dcBlock);
+ 
+         ImGui::Spacing();
+         ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.5f, 1.0f), "RTL B (Spectrum / Waterfall B)");
+@@ -737,10 +765,10 @@ void drawControls(App& app)
+         if (ImGui::Checkbox("Auto gain B", &app.autoGainB)) {}
+         if (!app.autoGainB)
+             ImGui::SliderFloat("Gain B (dB)", &app.gainDbB, 0.0f, 50.0f, "%.1f");
+-        ImGui::Checkbox("Bias-T B", &app.biasTeeB);
++        drawRtlBiasControls(app, true, false);
+         if (drawPpmAdjust("PPM B", &app.ppmB) && running)
+             app.sdrB.setPpm((double)app.ppmB);
+-        ImGui::Checkbox("DC block B", &app.dcBlock); // same dcblock toggle
++        ImGui::Checkbox("I/Q DC correction B", &app.dcBlock);
+     }
+ 
+     ImGui::Separator();
+diff --git a/src/sdr/rtl_sdr_source.cpp b/src/sdr/rtl_sdr_source.cpp
+index e5bb2b27699fc4dd8c5067f2303b2367b822e94c..3349e74b6516b47811fd4e56acd3b5689c53c1cc 100644
+--- a/src/sdr/rtl_sdr_source.cpp
++++ b/src/sdr/rtl_sdr_source.cpp
+@@ -1,11 +1,56 @@
+ #include "sdr/rtl_sdr_source.h"
+ 
++#include <algorithm>
++#include <cctype>
++#include <chrono>
+ #include <cmath>
+ #include <cstdlib>
+ #include <cstring>
+ 
+ #include <rtl-sdr.h>
+ 
++#ifdef _WIN32
++#define WIN32_LEAN_AND_MEAN
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#include <cfgmgr32.h>
++#endif
++
++namespace
++{
++bool hasFixedBiasTee(std::string product)
++{
++    std::transform(product.begin(), product.end(), product.begin(),
++                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
++    return product.find("smartee") != std::string::npos;
++}
++
++#ifdef _WIN32
++bool windowsSeesRtl2832()
++{
++    constexpr char enumerator[] = "USB";
++    constexpr ULONG flags = CM_GETIDLIST_FILTER_ENUMERATOR | CM_GETIDLIST_FILTER_PRESENT;
++    ULONG size = 0;
++    if (CM_Get_Device_ID_List_SizeA(&size, enumerator, flags) != CR_SUCCESS || size == 0)
++        return false;
++    std::vector<char> ids(size);
++    if (CM_Get_Device_ID_ListA(enumerator, ids.data(), size, flags) != CR_SUCCESS)
++        return false;
++    for (const char* id = ids.data(); *id; id += std::strlen(id) + 1)
++    {
++        if (_strnicmp(id, "USB\\VID_0BDA&PID_2838", 21) == 0 ||
++            _strnicmp(id, "USB\\VID_0BDA&PID_2832", 21) == 0)
++            return true;
++    }
++    return false;
++}
++
++constexpr char rtlDriverHint[] = "Close OnAir and other SDR apps. If it still fails, check WinUSB on RTL-SDR Interface 0 in Zadig.";
++#endif
++}
++
+ RtlSdrSource::~RtlSdrSource()
+ {
+     stop();
+@@ -18,12 +63,20 @@ std::vector<SdrDeviceInfo> RtlSdrSource::listDevices()
+     for (uint32_t i = 0; i < count; ++i)
+     {
+         char manufact[256] = {0}, product[256] = {0}, serial[256] = {0};
+-        rtlsdr_get_device_usb_strings(i, manufact, product, serial);
+         SdrDeviceInfo info;
+         info.index = (int)i;
+-        info.name = std::string(rtlsdr_get_device_name(i));
+-        info.serial = serial;
+-        out.push_back(info);
++        if (rtlsdr_get_device_usb_strings(i, manufact, product, serial) == 0)
++        {
++            info.name = product;
++            info.serial = serial;
++            info.fixedBiasTee = hasFixedBiasTee(product);
++        }
++        if (info.name.empty())
++        {
++            const char* genericName = rtlsdr_get_device_name(i);
++            info.name = genericName && *genericName ? genericName : "RTL-SDR";
++        }
++        out.push_back(std::move(info));
+     }
+     return out;
+ }
+@@ -68,11 +121,20 @@ bool RtlSdrSource::start(int deviceIndex, SdrSampleCb cb, std::string& err)
+ {
+     if (running_.load())
+         return true;
++    if (dev_ || readThread_.joinable())
++        stop();
+ 
+     uint32_t count = rtlsdr_get_device_count();
+     if (count == 0)
+     {
++#ifdef _WIN32
++        if (windowsSeesRtl2832())
++            err = std::string("Windows sees a Realtek RTL2832 USB device, but librtlsdr lists none. ") + rtlDriverHint;
++        else
++            err = "No RTL-SDR devices found. Reconnect the receiver and check Windows Device Manager.";
++#else
+         err = "No RTL-SDR devices found";
++#endif
+         return false;
+     }
+     if (deviceIndex < 0 || (uint32_t)deviceIndex >= count)
+@@ -81,13 +143,21 @@ bool RtlSdrSource::start(int deviceIndex, SdrSampleCb cb, std::string& err)
+         return false;
+     }
+ 
+-    if (rtlsdr_open(&dev_, (uint32_t)deviceIndex) < 0 || !dev_)
++    int openResult = rtlsdr_open(&dev_, (uint32_t)deviceIndex);
++    if (openResult < 0 || !dev_)
+     {
+-        err = "Failed to open RTL-SDR device";
++        err = "Found the RTL-SDR but could not open it (librtlsdr " + std::to_string(openResult) + ").";
++#ifdef _WIN32
++        err += std::string(" ") + rtlDriverHint;
++#endif
+         dev_ = nullptr;
+         return false;
+     }
+ 
++    char manufacturer[256] = {}, product[256] = {}, serial[256] = {};
++    deviceHasFixedBiasTee_ =
++        rtlsdr_get_usb_strings(dev_, manufacturer, product, serial) == 0 && hasFixedBiasTee(product);
++
+     // Identify the tuner so we can warn about out-of-range frequencies.
+     switch (rtlsdr_get_tuner_type(dev_))
+     {
+@@ -112,7 +182,7 @@ bool RtlSdrSource::start(int deviceIndex, SdrSampleCb cb, std::string& err)
+     actualCenter_.store((double)rtlsdr_get_center_freq(dev_));
+     applyGain();
+ 
+-    rtlsdr_set_bias_tee(dev_, biasTee_ ? 1 : 0);
++    setBiasTee(biasTee_);
+ 
+     rtlsdr_reset_buffer(dev_);
+ 
+@@ -131,8 +201,10 @@ bool RtlSdrSource::start(int deviceIndex, SdrSampleCb cb, std::string& err)
+ 
+ void RtlSdrSource::stop()
+ {
+-    if (dev_)
+-        rtlsdr_cancel_async(dev_);
++    // Stop can arrive before librtlsdr has entered async mode. In that
++    // case cancel returns -2 and a direct join would wait for an active stream.
++    while (dev_ && running_.load() && rtlsdr_cancel_async(dev_) == -2)
++        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+     if (readThread_.joinable())
+         readThread_.join();
+     if (dev_)
+@@ -141,6 +213,7 @@ void RtlSdrSource::stop()
+         dev_ = nullptr;
+     }
+     running_.store(false);
++    deviceHasFixedBiasTee_ = false;
+     cb_ = nullptr;
+ }
+ 
+@@ -219,7 +292,7 @@ void RtlSdrSource::setGain(double db)
+ void RtlSdrSource::setBiasTee(bool on)
+ {
+     biasTee_ = on;
+-    if (dev_)
++    if (dev_ && !fixedBiasTeeProfile_ && !deviceHasFixedBiasTee_)
+         rtlsdr_set_bias_tee(dev_, on ? 1 : 0);
+ }
+ 
+diff --git a/src/sdr/rtl_sdr_source.h b/src/sdr/rtl_sdr_source.h
+index bb6d0908dddef44ad6ee044f112f6389273eb553..4e4257ca65d164f48379daf10bb33a26b73374f4 100644
+--- a/src/sdr/rtl_sdr_source.h
++++ b/src/sdr/rtl_sdr_source.h
+@@ -22,6 +22,8 @@ public:
+     void setSampleRate(double hz) override;
+     void setGain(double db) override;
+     void setBiasTee(bool on) override;
++    void setFixedBiasTeeProfile(bool enabled) { fixedBiasTeeProfile_ = enabled; }
++    bool reportsFixedBiasTee() const { return deviceHasFixedBiasTee_; }
+     void setPpm(double ppm) override;
+ 
+     void setDcBlock(bool on) { dcBlock_.store(on); }
+@@ -55,6 +57,8 @@ private:
+     double gainDb_     = -1.0;   // <0 => auto/AGC
+     double ppm_        = 0.0;
+     bool   biasTee_    = false;
++    bool   fixedBiasTeeProfile_ = false;
++    bool   deviceHasFixedBiasTee_ = false;
+ 
+     std::atomic<bool>   dcBlock_{true};
+     std::atomic<double> actualCenter_{0.0};
+diff --git a/src/sdr/sdr_source.h b/src/sdr/sdr_source.h
+index 3fcf665bf5dd7d0a203d8ab1fecc9b8a21f5a6eb..7ee88943d753c24b42bb8558d8af0774c6471c43 100644
+--- a/src/sdr/sdr_source.h
++++ b/src/sdr/sdr_source.h
+@@ -12,6 +12,7 @@ struct SdrDeviceInfo
+     std::string name;
+     std::string serial;
+     bool hasTunerModes = false; // SDRplay RSPduo enumeration exposes a mode key.
++    bool fixedBiasTee = false;  // USB identity identifies an always-powered RTL model.
+ };
+ 
+ // Called from the SDR read thread with interleaved float IQ (I,Q pairs),
+diff --git a/src/session/session.cpp b/src/session/session.cpp
+index e825da354fd035d60370a3978885356d890f1beb..1478d82d72b674ff1c6b469bb119c346542aaf22 100644
+--- a/src/session/session.cpp
++++ b/src/session/session.cpp
+@@ -192,24 +192,14 @@ void startActive(App& app)
+     std::string err;
+     bool ok = false;
+ 
+-    if (app.sourceMode == 0)
+-    {
+-        app.active = &app.sdr;
+-        app.sdr.setSampleRate(kRates[app.sampleRateIdx]);
+-        app.sdr.setCenterFreq(app.centerFreqMHz * 1e6);
+-        app.sdr.setGain(app.autoGain ? -1.0 : (double)app.gainDb);
+-        app.sdr.setBiasTee(app.biasTee);
+-        app.sdr.setPpm((double)app.ppm);
+-        app.sdr.setDcBlock(app.dcBlock);
+-        ok = app.sdr.start(app.deviceIndex, cb, err);
+-    }
+-    else if (app.sourceMode == 4)
++    if (app.sourceMode == 0 || app.sourceMode == 4)
+     {
+         // Dual RTL: RTL A uses same config as mode 0
+         app.active = &app.sdr;
+         app.sdr.setSampleRate(kRates[app.sampleRateIdx]);
+         app.sdr.setCenterFreq(app.centerFreqMHz * 1e6);
+         app.sdr.setGain(app.autoGain ? -1.0 : (double)app.gainDb);
++        app.sdr.setFixedBiasTeeProfile(app.rtlFixedBias);
+         app.sdr.setBiasTee(app.biasTee);
+         app.sdr.setPpm((double)app.ppm);
+         app.sdr.setDcBlock(app.dcBlock);
+@@ -340,6 +330,7 @@ void startActive(App& app)
+             app.sdrB.setSampleRate(kRates[app.sampleRateIdxB]);
+             app.sdrB.setCenterFreq(app.centerFreqMHzB * 1e6);
+             app.sdrB.setGain(app.autoGainB ? -1.0 : (double)app.gainDbB);
++            app.sdrB.setFixedBiasTeeProfile(app.rtlFixedBiasB);
+             app.sdrB.setBiasTee(app.biasTeeB);
+             app.sdrB.setPpm((double)app.ppmB);
+             app.sdrB.setDcBlock(app.dcBlock);
+diff --git a/src/state/config.cpp b/src/state/config.cpp
+index 2bb95bc369f9d6f87817607975f2b8d313e0499d..4054045d18c2a6f431934744bc0e7f2b1d1c74d4 100644
+--- a/src/state/config.cpp
++++ b/src/state/config.cpp
+@@ -47,7 +47,7 @@ void cfgWriteAll(App& app, ImGuiTextBuffer* buf)
+     WI(webServerEnabled); WI(webServerPort);
+     WD(centerFreqMHz);
+     WF(iqBufferSec);
+-    WI(autoGain); WF(gainDb); WI(biasTee); WF(ppm); WI(dcBlock);
++    WI(autoGain); WF(gainDb); WI(biasTee); WI(rtlFixedBias); WF(ppm); WI(dcBlock);
+     WI(autoScale); WI(bandBrowse); WF(avgAlpha); WF(dbMin); WF(dbMax);
+     WF(browseEdgePct); WF(browseThrottleMs); WF(browseMinMovePct);
+     WS(wavPath); WI(wavLoop);
+@@ -64,7 +64,7 @@ void cfgWriteAll(App& app, ImGuiTextBuffer* buf)
+     WI(airspyLnaGain); WI(airspyMixerGain); WI(airspyVgaGain);
+     WI(airspyLnaAgc); WI(airspyMixerAgc); WI(airspyBias);
+ #endif
+-    WI(deviceIndexB); WD(centerFreqMHzB); WI(sampleRateIdxB);
++    WI(deviceIndexB); WD(centerFreqMHzB); WI(sampleRateIdxB); WI(rtlFixedBiasB);
+     WI(autoGainB); WF(gainDbB); WI(biasTeeB); WF(ppmB);
+     WI(voiceFollow); WF(followHoldSec);
+     WS(recordDir);
+@@ -126,7 +126,7 @@ void cfgReadLine(App& app, const char* line)
+     RB(webServerEnabled); RI(webServerPort);
+     RD(centerFreqMHz);
+     RF(iqBufferSec);
+-    RB(autoGain); RF(gainDb); RB(biasTee); RF(ppm); RB(dcBlock);
++    RB(autoGain); RF(gainDb); RB(biasTee); RB(rtlFixedBias); RF(ppm); RB(dcBlock);
+     RB(autoScale); RB(bandBrowse); RF(avgAlpha); RF(dbMin); RF(dbMax);
+     RF(browseEdgePct); RF(browseThrottleMs); RF(browseMinMovePct);
+     RS(wavPath); RB(wavLoop);
+@@ -143,7 +143,7 @@ void cfgReadLine(App& app, const char* line)
+     RI(airspyLnaGain); RI(airspyMixerGain); RI(airspyVgaGain);
+     RB(airspyLnaAgc); RB(airspyMixerAgc); RB(airspyBias);
+ #endif
+-    RI(deviceIndexB); RD(centerFreqMHzB); RI(sampleRateIdxB);
++    RI(deviceIndexB); RD(centerFreqMHzB); RI(sampleRateIdxB); RB(rtlFixedBiasB);
+     RB(autoGainB); RF(gainDbB); RB(biasTeeB); RF(ppmB);
+     RB(voiceFollow); RF(followHoldSec);
+     RS(recordDir);
+diff --git a/src/voice/wav_writer.cpp b/src/voice/wav_writer.cpp
+index e3a556d4ea1811abe7f4244a3b41383eafbfe5fb..515f0886a886d6d4c625da3ae50012e66dbb2dbd 100644
+--- a/src/voice/wav_writer.cpp
++++ b/src/voice/wav_writer.cpp
+@@ -1,4 +1,5 @@
+ #include "voice/wav_writer.h"
++#include <cstdlib>
+ 
+ #include <cstdio>
+ #include <cstring>
+diff --git a/tools/rtl_source_selftest.cpp b/tools/rtl_source_selftest.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..04be4568019d15bd88931268b9d967414a419d62
+--- /dev/null
++++ b/tools/rtl_source_selftest.cpp
+@@ -0,0 +1,149 @@
++#include "sdr/rtl_sdr_source.h"
++
++#include <rtl-sdr.h>
++
++#include <atomic>
++#include <chrono>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <thread>
++
++struct rtlsdr_dev {};
++namespace {
++rtlsdr_dev hardware;
++unsigned count = 0;
++int openError = 0;
++const char* productName = "";
++bool failDescriptors = false;
++bool endStreamImmediately = false;
++std::atomic<bool> armed{false};
++std::atomic<bool> canceled{false};
++int closeCount = 0;
++int biasCalls = 0;
++int lastBias = -1;
++uint32_t center = 0;
++
++void check(bool ok, const char* message)
++{
++    if (!ok) {
++        std::fprintf(stderr, "FAIL: %s\n", message);
++        std::exit(1);
++    }
++}
++}
++
++extern "C" {
++uint32_t rtlsdr_get_device_count() { return count; }
++const char* rtlsdr_get_device_name(uint32_t) { return "Generic RTL2832U OEM"; }
++int rtlsdr_get_device_usb_strings(uint32_t, char*, char* product, char* serial)
++{
++    if (failDescriptors)
++        return -6;
++    if (product)
++        std::strcpy(product, productName);
++    if (serial)
++        std::strcpy(serial, "00000001");
++    return 0;
++}
++int rtlsdr_get_usb_strings(rtlsdr_dev_t*, char* vendor, char* product, char* serial)
++{
++    return rtlsdr_get_device_usb_strings(0, vendor, product, serial);
++}
++int rtlsdr_open(rtlsdr_dev_t** out, uint32_t)
++{
++    if (openError)
++        return openError;
++    canceled = false;
++    *out = &hardware;
++    return 0;
++}
++int rtlsdr_close(rtlsdr_dev_t*) { ++closeCount; return 0; }
++rtlsdr_tuner rtlsdr_get_tuner_type(rtlsdr_dev_t*) { return RTLSDR_TUNER_E4000; }
++int rtlsdr_set_sample_rate(rtlsdr_dev_t*, uint32_t) { return 0; }
++uint32_t rtlsdr_get_sample_rate(rtlsdr_dev_t*) { return 2400000; }
++int rtlsdr_set_freq_correction(rtlsdr_dev_t*, int) { return 0; }
++int rtlsdr_set_center_freq(rtlsdr_dev_t*, uint32_t hz) { center = hz; return 0; }
++uint32_t rtlsdr_get_center_freq(rtlsdr_dev_t*) { return center; }
++int rtlsdr_set_tuner_gain_mode(rtlsdr_dev_t*, int) { return 0; }
++int rtlsdr_set_agc_mode(rtlsdr_dev_t*, int) { return 0; }
++int rtlsdr_get_tuner_gains(rtlsdr_dev_t*, int*) { return 0; }
++int rtlsdr_set_tuner_gain(rtlsdr_dev_t*, int) { return 0; }
++int rtlsdr_set_bias_tee(rtlsdr_dev_t*, int on) { ++biasCalls; lastBias = on; return 0; }
++int rtlsdr_reset_buffer(rtlsdr_dev_t*) { return 0; }
++int rtlsdr_read_async(rtlsdr_dev_t*, rtlsdr_read_async_cb_t, void*, uint32_t, uint32_t)
++{
++    if (endStreamImmediately)
++        return -4;
++    std::this_thread::sleep_for(std::chrono::milliseconds(15));
++    armed = true;
++    while (!canceled)
++        std::this_thread::sleep_for(std::chrono::milliseconds(1));
++    armed = false;
++    return 0;
++}
++int rtlsdr_cancel_async(rtlsdr_dev_t*)
++{
++    if (!armed)
++        return -2;
++    canceled = true;
++    return 0;
++}
++}
++
++int main()
++{
++    RtlSdrSource radio;
++    std::string error;
++    check(radio.listDevices().empty(), "empty enumeration");
++    check(!radio.start(0, {}, error) && error.find("No RTL-SDR") != std::string::npos,
++          "missing receiver diagnostics");
++
++    count = 1;
++    openError = -6;
++    failDescriptors = true;
++    auto list = radio.listDevices();
++    check(list.size() == 1 && list[0].name == "Generic RTL2832U OEM"
++          && !list[0].fixedBiasTee, "generic name when USB strings unavailable");
++    check(!radio.start(0, {}, error) && error.find("-6") != std::string::npos,
++          "detected but busy diagnostics");
++
++    openError = 0;
++    failDescriptors = false;
++    productName = "NESDR SMArTee XTR";
++    list = radio.listDevices();
++    check(list[0].name == productName && list[0].serial == "00000001"
++          && list[0].fixedBiasTee, "fixed bias tee auto-identification");
++    radio.setCenterFreq(1545e6);
++    check(radio.start(0, {}, error) && radio.reportsFixedBiasTee()
++          && radio.tunerType() == "E4000" && radio.actualCenterFreq() == 1545e6,
++          "opening and tuning the named XTR");
++    radio.setBiasTee(true);
++    radio.setBiasTee(false);
++    radio.stop();
++    check(biasCalls == 0 && closeCount == 1 && !radio.running(), "skip bias commands and immediate stop");
++
++    productName = "RTL2838UHIDIR";
++    radio.setFixedBiasTeeProfile(true);
++    check(radio.start(0, {}, error) && !radio.reportsFixedBiasTee(), "open with generic USB descriptor");
++    radio.setBiasTee(true);
++    radio.stop();
++    check(biasCalls == 0, "manual profile prevents bias commands");
++
++    productName = "NESDR SMArt XTR";
++    check(!radio.listDevices()[0].fixedBiasTee, "SMArt XTR is a separate receiver");
++    radio.setFixedBiasTeeProfile(false);
++    radio.setBiasTee(false);
++    endStreamImmediately = true;
++    check(radio.start(0, {}, error) && biasCalls == 1 && lastBias == 0, "regular startup bias command");
++    while (radio.running())
++        std::this_thread::yield();
++
++    endStreamImmediately = false;
++    check(radio.start(0, {}, error) && closeCount == 3, "start again after async stream failure");
++    radio.setBiasTee(true);
++    check(lastBias == 1, "regular live bias command");
++    radio.stop();
++    check(closeCount == 4, "all opened handles closed");
++    std::puts("PASS: RTL source enumeration, error reporting, XTR profiles and retry");
++}
